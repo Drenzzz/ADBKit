@@ -1,5 +1,5 @@
 APP_NAME := adbkit
-VERSION := 2.1.0
+VERSION := 2.2.0
 
 .PHONY: help deps frontend-install doctor dev build build-upx windows run lint typecheck test test-coverage check check-all package deb rpm arch appimage appimage-lite release-assets all
 

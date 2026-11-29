@@ -38,7 +38,7 @@ Unicode true
 # Windows fixed file versions must be numeric; keep the prerelease label in the
 # string version keys below.
 !ifndef INFO_PRODUCTVERSION_NUMERIC
-!define INFO_PRODUCTVERSION_NUMERIC "2.1.0.0"
+!define INFO_PRODUCTVERSION_NUMERIC "2.2.0.0"
 !endif
 VIProductVersion "${INFO_PRODUCTVERSION_NUMERIC}"
 VIFileVersion    "${INFO_PRODUCTVERSION_NUMERIC}"
