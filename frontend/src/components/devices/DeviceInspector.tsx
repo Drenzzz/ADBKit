@@ -173,14 +173,8 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   const fillPath = `${line} L ${last.x.toFixed(1)} ${height} L ${first.x.toFixed(1)} ${height} Z`
   return (
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-12 w-full" aria-hidden="true">
-      <motion.path
-        d={fillPath}
-        fill={color}
-        initial={false}
-        animate={{ opacity: 0.12 }}
-        transition={{ duration: 0.4 }}
-      />
-      <motion.path
+      <path d={fillPath} fill={color} fillOpacity={0.12} />
+      <path
         d={line}
         fill="none"
         stroke={color}
@@ -188,9 +182,6 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
-        initial={false}
-        animate={{ pathLength: 1, opacity: 1 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       />
     </svg>
   )

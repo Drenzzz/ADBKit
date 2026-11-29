@@ -1,4 +1,3 @@
-import { motion, useReducedMotion } from 'motion/react'
 import {
   IconActivity,
   IconCpu,
@@ -16,6 +15,7 @@ import { useMonitor } from '@/hooks/useMonitor'
 
 const WIDTH = 320
 const HEIGHT = 140
+const Y_PAD = 6
 
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return '0 B'
@@ -40,7 +40,6 @@ function formatUptime(seconds?: number): string | null {
 }
 
 function CpuChart({ values }: { values: number[] }) {
-  const reduced = useReducedMotion()
   if (values.length < 2) {
     return (
       <div className="m3-inset flex h-36 items-center justify-center p-2">
@@ -49,56 +48,65 @@ function CpuChart({ values }: { values: number[] }) {
     )
   }
 
-  const latest = values[values.length - 1]
-  const points = values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * WIDTH
-      const y = HEIGHT - (Math.min(100, Math.max(0, value)) / 100) * HEIGHT
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
-  const lastX = WIDTH
-  const lastY = HEIGHT - (Math.min(100, Math.max(0, latest)) / 100) * HEIGHT
+  const usableHeight = HEIGHT - Y_PAD * 2
+  const toY = (value: number) =>
+    Y_PAD + usableHeight - (Math.min(100, Math.max(0, value)) / 100) * usableHeight
+
+  const coords = values.map((value, index) => ({
+    x: (index / (values.length - 1)) * WIDTH,
+    y: toY(value),
+  }))
+
+  const points = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const areaPoints = `0,${HEIGHT} ${points} ${WIDTH},${HEIGHT}`
+  const lastY = coords[coords.length - 1].y
+  const lastYPct = (lastY / HEIGHT) * 100
 
   return (
-    <div className="m3-inset relative p-2">
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        preserveAspectRatio="none"
-        className="h-36 w-full"
-        aria-hidden="true"
-      >
-        {[0.25, 0.5, 0.75].map((fraction) => (
-          <line
-            key={fraction}
-            x1={0}
-            x2={WIDTH}
-            y1={HEIGHT * fraction}
-            y2={HEIGHT * fraction}
-            stroke="var(--color-border)"
-            strokeWidth={1}
+    <div className="m3-inset p-2">
+      <div className="relative h-36 w-full">
+        <svg
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          preserveAspectRatio="none"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="cpu-chart-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-primary)" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="var(--chart-primary)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75].map((fraction) => (
+            <line
+              key={fraction}
+              x1={0}
+              x2={WIDTH}
+              y1={Y_PAD + usableHeight * fraction}
+              y2={Y_PAD + usableHeight * fraction}
+              stroke="var(--color-border)"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          <polygon points={areaPoints} fill="url(#cpu-chart-fill)" />
+          <polyline
+            points={points}
+            fill="none"
+            stroke="var(--chart-primary)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />
-        ))}
-        <motion.polyline
-          points={points}
-          fill="none"
-          stroke="var(--chart-primary)"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-          initial={reduced ? false : { pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ duration: reduced ? 0 : 1.1, delay: reduced ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
+        </svg>
+        <span
+          aria-hidden="true"
+          data-testid="cpu-chart-dot"
+          style={{ top: `${lastYPct.toFixed(2)}%` }}
+          className="pointer-events-none absolute right-0 h-2.5 w-2.5 -translate-y-1/2 translate-x-1/2 rounded-full bg-[var(--chart-primary)] ring-2 ring-[var(--color-background-card)]"
         />
-        <circle cx={lastX - 2} cy={lastY} r={4} fill="var(--chart-primary)" />
-      </svg>
-      <div
-        // Live dot pulse: the only looping animation on the page.
-        aria-hidden="true"
-        className="absolute right-3 top-3 h-2 w-2 rounded-full bg-[var(--chart-primary)]"
-      />
+      </div>
     </div>
   )
 }
