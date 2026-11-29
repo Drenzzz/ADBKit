@@ -186,6 +186,8 @@ tasks:
         sh {{.ROOT_DIR}}/scripts/build-linux-icons.sh &&
         wails3 generate .desktop \
           -name "{{.APP_DISPLAY}}" \
+          -comment "{{.APP_COMMENT}}" \
+          -keywords "{{.APP_KEYWORDS}}" \
           -exec "{{.EXEC}}" \
           -icon "{{.ICON}}" \
           -outputfile "{{.ROOT_DIR}}/build/linux/{{.APP_DESKTOP_ID}}.desktop.$$" \
@@ -195,6 +197,8 @@ tasks:
     vars:
       APP_NAME: '{{.APP_NAME}}'
       APP_DISPLAY: '{{.APP_DISPLAY | default "ADBKit"}}'
+      APP_COMMENT: 'All your daily ADB, Fastboot, and scrcpy tools in one desktop app.'
+      APP_KEYWORDS: 'adb;fastboot;scrcpy;android;'
       EXEC: '{{.APP_NAME}}'
       ICON: '{{.APP_DESKTOP_ID}}'
       CATEGORIES: 'Development;'

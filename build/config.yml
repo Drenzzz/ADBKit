@@ -8,9 +8,9 @@ info:
   companyName: "Drenzzz" # The name of the company
   productName: "ADBKit" # The name of the application
   productIdentifier: "com.drenzzz.adbkit" # The unique product identifier
-  description: "Modern desktop toolkit for ADB, Fastboot, and scrcpy" # The application description
+  description: "All your daily ADB, Fastboot, and scrcpy tools in one desktop app." # The application description
   copyright: "(c) 2026, Drenzzz" # Copyright text
-  comments: "Android device management desktop toolkit" # Comments
+  comments: "All your daily ADB, Fastboot, and scrcpy tools in one desktop app." # Comments
   version: "2.2.0" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
