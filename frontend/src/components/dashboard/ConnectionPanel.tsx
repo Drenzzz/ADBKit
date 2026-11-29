@@ -123,82 +123,68 @@ export function ConnectionPanel() {
   }
 
   return (
-    <div className="m3-surface p-5">
+    <div className="m3-surface flex h-full flex-col justify-between p-5">
       <VStack gap={4}>
-        <HStack gap={2} vAlign="center">
-          <IconWifi size={18} stroke={1.75} className="text-[var(--color-text-secondary)]" />
-          <Heading level={2} weight="semibold">Wireless connection</Heading>
-        </HStack>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <HStack gap={2} vAlign="center">
+            <IconWifi size={18} stroke={1.75} className="text-[var(--color-text-secondary)]" />
+            <Heading level={2} weight="semibold">Wireless connection</Heading>
+          </HStack>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
-          <div className="flex flex-col justify-center gap-4">
-            <VStack gap={1}>
-              <Text type="body" weight="semibold">USB setup</Text>
-              <Text type="body" color="secondary">
-                Attach a device by cable, then enable its wireless listener.
-              </Text>
-            </VStack>
-            <Button
-              label="Activate TCP/IP"
-              icon={<IconUsb size={18} stroke={1.5} />}
-              variant="secondary"
+          {history.length > 0 && (
+            // shortcut: native select, Astryx Selector uses popover positioning that is unreliable in WebKitGTK.
+            <select
+              aria-label="Saved wireless devices"
+              value={selectedAddress}
+              onChange={(event) => loadSaved(event.target.value)}
+              disabled={busy}
+              className="h-9 max-w-[220px] rounded-lg bg-[var(--color-surface-inset)] px-2.5 text-[14px] text-[var(--color-text-primary)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+            >
+              <option value="">Saved devices</option>
+              {history.map((entry) => (
+                <option key={entry.address} value={entry.address}>
+                  {entry.name} ({entry.address})
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <VStack gap={3}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_110px]">
+            <TextInput
+              label="Device IP"
+              placeholder="Device IP (e.g. 192.168.1.5)"
+              value={ip}
+              onChange={(value) => {
+                setIp(value)
+                setSelectedAddress('')
+              }}
+              isDisabled={busy}
               size="lg"
-              isLoading={enabling}
-              isDisabled={!hasUsbDevice}
-              onClick={handleEnable}
+            />
+            <TextInput
+              label="Port"
+              placeholder="5555"
+              value={port}
+              onChange={setPort}
+              isDisabled={busy}
+              size="lg"
             />
           </div>
 
-          <VStack gap={3}>
-            {history.length > 0 && (
-              // shortcut: native select, Astryx Selector uses popover positioning that is unreliable in WebKitGTK.
-              <select
-                aria-label="Saved wireless devices"
-                value={selectedAddress}
-                onChange={(event) => loadSaved(event.target.value)}
-                disabled={busy}
-                className="h-9 w-full rounded-lg bg-[var(--color-surface-inset)] px-2 text-[14px] text-[var(--color-text-primary)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-              >
-                <option value="">Saved devices</option>
-                {history.map((entry) => (
-                  <option key={entry.address} value={entry.address}>
-                    {entry.name} ({entry.address})
-                  </option>
-                ))}
-              </select>
-            )}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[180px] flex-1">
               <TextInput
-                label="Device IP"
-                placeholder="Device IP (e.g. 192.168.1.5)"
-                value={ip}
-                onChange={(value) => {
-                  setIp(value)
-                  setSelectedAddress('')
-                }}
+                label="Name"
+                placeholder="Device name (optional)"
+                value={deviceName}
+                onChange={setDeviceName}
                 isDisabled={busy}
                 size="lg"
               />
-              <TextInput
-                label="Port"
-                placeholder="Port"
-                value={port}
-                onChange={setPort}
-                isDisabled={busy}
-                size="lg"
-              />
-              <div className="sm:col-span-2">
-                <TextInput
-                  label="Name"
-                  placeholder="Device name (optional)"
-                  value={deviceName}
-                  onChange={setDeviceName}
-                  isDisabled={busy}
-                  size="lg"
-                />
-              </div>
             </div>
-            <HStack gap={2} className="justify-end">
+            <HStack gap={2} className="shrink-0">
               <Button
                 label="Connect IP"
                 icon={<IconWifi size={16} stroke={1.75} />}
@@ -216,7 +202,27 @@ export function ConnectionPanel() {
                 onClick={handleDisconnect}
               />
             </HStack>
-          </VStack>
+          </div>
+        </VStack>
+
+        <div className="m3-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <HStack gap={3} vAlign="center" className="min-w-0 flex-1">
+            <IconUsb size={18} stroke={1.75} className="shrink-0 text-[var(--color-text-secondary)]" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <Text type="body" weight="semibold">USB setup</Text>
+              <Text type="body" color="secondary">
+                Enable wireless listener on port {port.trim() || '5555'} while connected by cable.
+              </Text>
+            </div>
+          </HStack>
+          <Button
+            label="Activate TCP/IP"
+            icon={<IconUsb size={16} stroke={1.75} />}
+            variant="secondary"
+            isLoading={enabling}
+            isDisabled={!hasUsbDevice}
+            onClick={handleEnable}
+          />
         </div>
       </VStack>
     </div>

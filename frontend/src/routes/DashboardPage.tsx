@@ -124,9 +124,9 @@ export default function DashboardPage() {
         <LiveTelemetry />
       </motion.div>
 
-      <motion.div variants={item} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ConnectionPanel />
+      <motion.div variants={item} className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <DeviceSpecs />
+        <ConnectionPanel />
       </motion.div>
     </motion.div>
   )
