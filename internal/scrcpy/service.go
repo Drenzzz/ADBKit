@@ -75,11 +75,21 @@ func (o Options) ToArgs() []string {
 	if o.AudioBitRate > 0 {
 		args = append(args, "--audio-bit-rate", fmt.Sprintf("%d", o.AudioBitRate))
 	}
-	if o.AudioCodec != "" && o.AudioCodec != "opus" {
-		args = append(args, "--audio-codec", o.AudioCodec)
+	if o.AudioCodec != "" {
+		lc := strings.ToLower(o.AudioCodec)
+		if !validAudioCodecs[lc] {
+			// silently ignore invalid codec, keep default
+		} else if lc != "opus" {
+			args = append(args, "--audio-codec", lc)
+		}
 	}
-	if o.VideoCodec != "" && o.VideoCodec != "h264" {
-		args = append(args, "--video-codec", o.VideoCodec)
+	if o.VideoCodec != "" {
+		lc := strings.ToLower(o.VideoCodec)
+		if !validVideoCodecs[lc] {
+			// ignore invalid
+		} else if lc != "h264" {
+			args = append(args, "--video-codec", lc)
+		}
 	}
 	if o.ShowTouches {
 		args = append(args, "--show-touches")
@@ -90,8 +100,13 @@ func (o Options) ToArgs() []string {
 	if o.NoVideo {
 		args = append(args, "--no-video")
 	}
-	if o.VideoSource != "" && o.VideoSource != "display" {
-		args = append(args, "--video-source", o.VideoSource)
+	if o.VideoSource != "" {
+		lc := strings.ToLower(o.VideoSource)
+		if !validVideoSources[lc] {
+			// ignore invalid source
+		} else if lc != "display" {
+			args = append(args, "--video-source", lc)
+		}
 	}
 	if o.WindowWidth > 0 {
 		args = append(args, "--window-width", fmt.Sprintf("%d", o.WindowWidth))
@@ -206,6 +221,24 @@ var validHwDecModes = map[string]bool{
 	"vaapi":        true,
 	"d3d11va":      true,
 	"videotoolbox": true,
+}
+
+var validVideoCodecs = map[string]bool{
+	"h264": true,
+	"h265": true,
+	"av1":  true,
+}
+
+var validAudioCodecs = map[string]bool{
+	"opus": true,
+	"aac":  true,
+	"flac": true,
+	"raw":  true,
+}
+
+var validVideoSources = map[string]bool{
+	"display": true,
+	"camera":  true,
 }
 
 func (s *Service) StartSession(ctx context.Context, serial string, opts Options) (*Session, error) {
