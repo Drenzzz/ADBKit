@@ -55,14 +55,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/react-dom")) return "react-vendor";
-          if (id.includes("node_modules/react") && !id.includes("react-router") && !id.includes("react-dom")) return "react-vendor";
+          if (id.includes("node_modules/react-dom/")) return "react-vendor";
+          if (id.includes("node_modules/react/") || id.includes("node_modules/react-dom/")) return "react-vendor";
           if (id.includes("node_modules/react-router")) return "router";
+          if (id.includes("node_modules/@astryxdesign/")) return "astryx-vendor";
           if (
-            id.includes("node_modules/motion") ||
-            id.includes("node_modules/sonner") ||
-            id.includes("node_modules/@tabler/icons-react") ||
-            id.includes("node_modules/cmdk")
+            id.includes("node_modules/motion/") ||
+            id.includes("node_modules/@tabler/icons-react/") ||
+            id.includes("node_modules/cmdk/")
           ) return "ui-vendor";
         },
       },
