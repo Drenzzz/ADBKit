@@ -201,10 +201,5 @@ func cloneStringMap(input map[string]string) map[string]string {
 }
 
 func cloneScrcpyPresets(input []core.ScrcpyPreset) []core.ScrcpyPreset {
-	if input == nil {
-		return []core.ScrcpyPreset{}
-	}
-	out := make([]core.ScrcpyPreset, len(input))
-	copy(out, input)
-	return out
+	return cloneSlice(input)
 }

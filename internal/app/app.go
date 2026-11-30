@@ -52,7 +52,7 @@ func NewApp() *App {
 func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
 
-	dataDir, err := appDataDir()
+	dataDir, err := core.ResolveDataDir()
 	if err != nil {
 		log.Printf("failed to get app data dir: %v", err)
 		dataDir = "."
@@ -76,7 +76,9 @@ func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) 
 	a.auditLog = al
 
 	a.binSvc = binary.NewService(a.dataDir)
-	getBinPath := core.GetBinaryPaths(a.cfg)
+	// Snapshot cfg to avoid closure capturing mutable cfg pointer.
+	cfgSnapshot := a.cfg
+	getBinPath := core.GetBinaryPaths(cfgSnapshot)
 	a.devSvc = device.NewService(a.dataDir, getBinPath)
 	a.wireSvc = device.NewWirelessService(a.dataDir, getBinPath)
 	a.monSvc = device.NewMonitorService(a.dataDir, getBinPath)
@@ -180,6 +182,20 @@ func (a *App) currentConfig() *core.AppConfig {
 	return a.cfg
 }
 
-func appDataDir() (string, error) {
-	return core.ResolveDataDir()
+func (a *App) resolveSerial(input string) string {
+	if input != "" {
+		return input
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.activeSerial
+}
+
+func cloneSlice[T any](input []T) []T {
+	if input == nil {
+		return []T{}
+	}
+	out := make([]T, len(input))
+	copy(out, input)
+	return out
 }

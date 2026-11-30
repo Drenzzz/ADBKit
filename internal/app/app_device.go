@@ -40,46 +40,22 @@ func (a *App) SetActiveSerial(serial string) error {
 }
 
 func (a *App) GetDeviceInfo(serial string) (*device.Info, error) {
-	resolved := serial
-	if resolved == "" {
-		a.mu.Lock()
-		resolved = a.activeSerial
-		a.mu.Unlock()
-	}
-	return a.devSvc.GetDeviceInfo(a.ctx, resolved)
+	return a.devSvc.GetDeviceInfo(a.ctx, a.resolveSerial(serial))
 }
 
 func (a *App) GetDeviceMode(serial string) (device.Mode, error) {
-	resolved := serial
-	if resolved == "" {
-		a.mu.Lock()
-		resolved = a.activeSerial
-		a.mu.Unlock()
-	}
-	return a.devSvc.DetectDeviceMode(a.ctx, resolved)
+	return a.devSvc.DetectDeviceMode(a.ctx, a.resolveSerial(serial))
 }
 
 func (a *App) RebootDevice(serial string, mode string) (string, error) {
 	return auditAction(a, "reboot_device", func() (string, error) {
-		resolved := serial
-		if resolved == "" {
-			a.mu.Lock()
-			resolved = a.activeSerial
-			a.mu.Unlock()
-		}
-		return a.devSvc.RebootDevice(a.ctx, resolved, mode)
+		return a.devSvc.RebootDevice(a.ctx, a.resolveSerial(serial), mode)
 	})
 }
 
 func (a *App) TakeDeviceScreenshot(serial string, outputPath string) (string, error) {
 	return auditAction(a, "take_device_screenshot", func() (string, error) {
-		resolved := serial
-		if resolved == "" {
-			a.mu.Lock()
-			resolved = a.activeSerial
-			a.mu.Unlock()
-		}
-		return a.devSvc.TakeScreenshot(a.ctx, resolved, outputPath)
+		return a.devSvc.TakeScreenshot(a.ctx, a.resolveSerial(serial), outputPath)
 	})
 }
 
@@ -91,13 +67,7 @@ func (a *App) ConnectWireless(address string) (string, error) {
 
 func (a *App) EnableWirelessTCPIP(port string, serial string) (string, error) {
 	return auditAction(a, "enable_wireless_tcpip", func() (string, error) {
-		resolved := serial
-		if resolved == "" {
-			a.mu.Lock()
-			resolved = a.activeSerial
-			a.mu.Unlock()
-		}
-		return a.wireSvc.EnableTCPIP(a.ctx, resolved, port)
+		return a.wireSvc.EnableTCPIP(a.ctx, a.resolveSerial(serial), port)
 	})
 }
 
@@ -119,7 +89,7 @@ func (a *App) GetWirelessHistory() []core.WirelessHistoryEntry {
 	if a.cfg == nil {
 		return []core.WirelessHistoryEntry{}
 	}
-	return cloneWirelessHistory(a.cfg.WirelessHistory)
+	return cloneSlice(a.cfg.WirelessHistory)
 }
 
 func (a *App) SaveWirelessHistory(entries []core.WirelessHistoryEntry) error {
@@ -153,23 +123,8 @@ func (a *App) SaveWirelessHistory(entries []core.WirelessHistoryEntry) error {
 	})
 }
 
-func cloneWirelessHistory(input []core.WirelessHistoryEntry) []core.WirelessHistoryEntry {
-	if input == nil {
-		return []core.WirelessHistoryEntry{}
-	}
-	out := make([]core.WirelessHistoryEntry, len(input))
-	copy(out, input)
-	return out
-}
-
 func (a *App) GetPerformanceSnapshot(serial string) (device.PerformanceSnapshot, error) {
-	resolved := serial
-	if resolved == "" {
-		a.mu.Lock()
-		resolved = a.activeSerial
-		a.mu.Unlock()
-	}
-	return a.monSvc.GetSnapshot(a.ctx, resolved)
+	return a.monSvc.GetSnapshot(a.ctx, a.resolveSerial(serial))
 }
 
 func (a *App) GetDeviceNicknames() map[string]string {
