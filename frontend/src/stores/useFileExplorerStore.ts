@@ -111,12 +111,26 @@ export const useFileExplorerStore = create<FileExplorerStore>()((set) => ({
   setCurrentPath: (currentPath) => set({ currentPath, selectedFiles: [] }),
   setFiles: (files) => set({ files }),
   setCachedFiles: (cacheKey, files, lastUpdatedAt) =>
-    set((state) => ({
-      fileCache: {
+    set((state) => {
+      const next = {
         ...state.fileCache,
         [cacheKey]: { files, lastUpdatedAt },
-      },
-    })),
+      }
+      // LRU cap 20 — evict oldest.
+      const keys = Object.keys(next)
+      if (keys.length > 20) {
+        let oldestKey = keys[0]
+        let oldestTime = next[oldestKey].lastUpdatedAt
+        for (const k of keys) {
+          if (next[k].lastUpdatedAt < oldestTime) {
+            oldestTime = next[k].lastUpdatedAt
+            oldestKey = k
+          }
+        }
+        delete next[oldestKey]
+      }
+      return { fileCache: next }
+    }),
   updateFileSize: (filePath, sizeHuman, cacheKey) =>
     set((state) => {
       const updateEntry = (file: FileEntry) =>
