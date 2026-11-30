@@ -48,7 +48,7 @@ func (s *Service) TakeScreenshot(ctx context.Context, serial string, outputPath 
 	if len(data) == 0 {
 		return "", core.NewOperationError("take_screenshot", "screenshot is empty", "adb returned no data", true)
 	}
-	if err := os.WriteFile(trimmedOutput, data, 0o644); err != nil {
+	if err := os.WriteFile(trimmedOutput, data, 0o600); err != nil {
 		return "", core.NewOperationError("take_screenshot", "failed to save screenshot", err.Error(), false)
 	}
 

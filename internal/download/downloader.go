@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,12 +24,55 @@ import (
 const (
 	downloadTimeout = 10 * time.Minute
 	chunkSize       = 64 * 1024
-	permExecutable  = 0o755
-	permDir         = 0o700
 
 	maxRetries    = 3
 	retryBaseWait = time.Second
 )
+
+const (
+	permExecutable os.FileMode = 0o755
+	permFile       os.FileMode = 0o644
+	permDir        os.FileMode = 0o700
+)
+
+var allowedDownloadHosts = map[string]struct{}{
+	"dl.google.com":       {},
+	"github.com":          {},
+	"objects.github.com":  {},
+	"release-assets.githubusercontent.com": {},
+	"codeload.github.com": {},
+}
+
+func validateDownloadURL(raw string) error {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return core.NewOperationError("download", "invalid download url", err.Error(), false)
+	}
+	host := strings.ToLower(parsed.Hostname())
+	// Allow loopback for internal tests.
+	if host == "127.0.0.1" || host == "localhost" || host == "::1" {
+		return nil
+	}
+	if !strings.HasPrefix(raw, "https://") {
+		return core.NewOperationError("download", "only https downloads allowed", raw, false)
+	}
+	if _, ok := allowedDownloadHosts[host]; !ok {
+		if !strings.HasSuffix(host, ".github.com") && !strings.HasSuffix(host, ".google.com") {
+			return core.NewOperationError("download", "download host not allowed", host, false)
+		}
+	}
+	return nil
+}
+
+func isBinaryFile(name string) bool {
+	base := strings.ToLower(filepath.Base(name))
+	for _, bin := range []string{"adb", "fastboot", "scrcpy", "scrcpy-server"} {
+		if base == bin || base == bin+".exe" {
+			return true
+		}
+	}
+	return false
+}
 
 type ProgressFunc func(bytesReceived int64, bytesTotal int64)
 
@@ -50,6 +94,9 @@ func NewDownloader(onProgress ProgressFunc) *Downloader {
 // HTTP failures (5xx, network resets) are retried up to maxRetries with
 // exponential backoff; context cancellation and 4xx errors fail fast.
 func (d *Downloader) Fetch(ctx context.Context, url string, destPath string) error {
+	if err := validateDownloadURL(url); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(destPath), permDir); err != nil {
 		return core.NewOperationError("download", "failed to create directory", err.Error(), true)
 	}
@@ -80,8 +127,8 @@ func (d *Downloader) Fetch(ctx context.Context, url string, destPath string) err
 }
 
 // fetchOnce performs a single download attempt (no retry).
-func (d *Downloader) fetchOnce(ctx context.Context, url string, destPath string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func (d *Downloader) fetchOnce(ctx context.Context, dlURL string, destPath string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dlURL, nil)
 	if err != nil {
 		return core.NewOperationError("download", "failed to create request", err.Error(), true)
 	}
@@ -93,14 +140,16 @@ func (d *Downloader) fetchOnce(ctx context.Context, url string, destPath string)
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return core.NewOperationError("download", fmt.Sprintf("server returned %d", resp.StatusCode), url, true)
+		return core.NewOperationError("download", fmt.Sprintf("server returned %d", resp.StatusCode), dlURL, true)
 	}
 
-	tmpPath := destPath + ".tmp"
-	f, err := os.Create(tmpPath)
+	// Use secure temp file to avoid predictable .tmp race.
+	dir := filepath.Dir(destPath)
+	tmpFile, err := os.CreateTemp(dir, ".dl-*.tmp")
 	if err != nil {
 		return core.NewOperationError("download", "failed to create temp file", err.Error(), true)
 	}
+	tmpPath := tmpFile.Name()
 
 	var received int64
 	total := resp.ContentLength
@@ -109,8 +158,8 @@ func (d *Downloader) fetchOnce(ctx context.Context, url string, destPath string)
 	for {
 		n, readErr := resp.Body.Read(buf)
 		if n > 0 {
-			if _, writeErr := f.Write(buf[:n]); writeErr != nil {
-				f.Close()
+			if _, writeErr := tmpFile.Write(buf[:n]); writeErr != nil {
+				tmpFile.Close()
 				os.Remove(tmpPath)
 				return core.NewOperationError("download", "failed to write chunk", writeErr.Error(), true)
 			}
@@ -123,13 +172,13 @@ func (d *Downloader) fetchOnce(ctx context.Context, url string, destPath string)
 			break
 		}
 		if readErr != nil {
-			f.Close()
+			tmpFile.Close()
 			os.Remove(tmpPath)
 			return core.NewOperationError("download", "failed to read response body", readErr.Error(), true)
 		}
 	}
 
-	if err := f.Close(); err != nil {
+	if err := tmpFile.Close(); err != nil {
 		os.Remove(tmpPath)
 		return core.NewOperationError("download", "failed to close temp file", err.Error(), true)
 	}
@@ -211,7 +260,11 @@ func ExtractZip(archivePath string, destDir string) error {
 			return err
 		}
 
-		outFile, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, permExecutable)
+		perm := permFile
+		if isBinaryFile(target) {
+			perm = permExecutable
+		}
+		outFile, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
 		if err != nil {
 			return err
 		}
@@ -272,7 +325,25 @@ func ExtractTarGz(archivePath string, destDir string) error {
 			if err := os.MkdirAll(filepath.Dir(target), permDir); err != nil {
 				return err
 			}
-			outFile, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(header.Mode)&0o777|permExecutable)
+			// Keep original mode but restrict: binary files get exec, others 644.
+			mode := os.FileMode(header.Mode) & 0o777
+			if isBinaryFile(target) {
+				mode = mode | permExecutable
+				if mode&0o111 == 0 {
+					mode = permExecutable
+				}
+			} else {
+				// Strip exec bits for non-binaries, default to 644 if too permissive.
+				if mode == 0 || mode&0o777 == 0o777 {
+					mode = permFile
+				} else {
+					mode = mode &^ 0o111
+					if mode == 0 {
+						mode = permFile
+					}
+				}
+			}
+			outFile, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 			if err != nil {
 				return err
 			}

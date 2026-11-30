@@ -15,13 +15,25 @@ func WriteFileAtomicWithMode(path string, data []byte, mode os.FileMode) error {
 		return NewOperationError("fsutil", "failed to create directory", err.Error(), true)
 	}
 
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, mode); err != nil {
+	f, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return NewOperationError("fsutil", "failed to create temp file", err.Error(), true)
+	}
+	tmpName := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmpName)
 		return NewOperationError("fsutil", "failed to write temp file", err.Error(), true)
 	}
+	if err := f.Chmod(mode); err != nil {
+		f.Close()
+		os.Remove(tmpName)
+		return NewOperationError("fsutil", "failed to chmod temp file", err.Error(), true)
+	}
+	f.Close()
 
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+	if err := os.Rename(tmpName, path); err != nil {
+		os.Remove(tmpName)
 		return NewOperationError("fsutil", "failed to rename temp file", err.Error(), true)
 	}
 
