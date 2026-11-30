@@ -23,13 +23,13 @@ func IsSupportedBinaryName(name string) bool {
 }
 
 // ValidatePath checks if a path exists and is accessible.
-// Rejects path traversal sequences (../) to prevent directory escape.
+// Rejects all forms of path traversal (../, ..\ , .., /..) cross-platform.
 func ValidatePath(path string) error {
 	trimmed := strings.TrimSpace(path)
 	if trimmed == "" {
 		return NewOperationError("validation", "path is empty", "", false)
 	}
-	if strings.Contains(trimmed, ".."+string(filepath.Separator)) || trimmed == ".." {
+	if containsTraversal(trimmed) {
 		return NewOperationError("validation", "path traversal is not allowed", trimmed, false)
 	}
 	info, err := os.Stat(trimmed)
@@ -41,6 +41,31 @@ func ValidatePath(path string) error {
 	}
 	_ = info
 	return nil
+}
+
+func containsTraversal(p string) bool {
+	// Normalize both separators to slash for unified check.
+	normalized := strings.ReplaceAll(p, "\\", "/")
+	cleaned := filepath.ToSlash(filepath.Clean(normalized))
+	if cleaned == ".." {
+		return true
+	}
+	if strings.HasPrefix(cleaned, "../") {
+		return true
+	}
+	if strings.Contains(cleaned, "/../") {
+		return true
+	}
+	if strings.HasSuffix(cleaned, "/..") {
+		return true
+	}
+	// Also reject raw ".." segments that Clean might have missed in edge cases.
+	for _, seg := range strings.Split(normalized, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func ValidateExecutable(path string) error {
