@@ -104,25 +104,7 @@ var allowedAPKExtensions = map[string]struct{}{
 }
 
 func ValidateAPKFile(filePath string) error {
-	trimmedPath := strings.TrimSpace(filePath)
-	if trimmedPath == "" {
-		return NewOperationError("validate_apk_file", "APK file path is required", "file path must not be empty", false)
-	}
-
-	extension := strings.ToLower(filepath.Ext(trimmedPath))
-	if _, ok := allowedAPKExtensions[extension]; !ok {
-		return NewOperationError("validate_apk_file", "APK file type is invalid", "only .apk files are allowed", false)
-	}
-
-	info, err := os.Stat(trimmedPath)
-	if err != nil {
-		return NewOperationError("validate_apk_file", "File could not be accessed", err.Error(), false)
-	}
-	if info.IsDir() {
-		return NewOperationError("validate_apk_file", "File path points to a directory", "expected a regular file", false)
-	}
-
-	return nil
+	return validateFileWithAllowedExts("validate_apk_file", filePath, allowedAPKExtensions, "only .apk files are allowed")
 }
 
 var allowedFlashPartitions = map[string]struct{}{
@@ -171,42 +153,31 @@ func ValidateFlashPartition(partition string) error {
 	return nil
 }
 
-func ValidateFlashFile(filePath string) error {
+func validateFileWithAllowedExts(op, filePath string, allowed map[string]struct{}, allowedLabel string) error {
 	trimmed := strings.TrimSpace(filePath)
 	if trimmed == "" {
-		return NewOperationError("validate_flash_file", "image file path is required", "", false)
+		return NewOperationError(op, "file path is required", "file path must not be empty", false)
 	}
 	extension := strings.ToLower(filepath.Ext(trimmed))
-	if _, ok := allowedFlashExtensions[extension]; !ok {
-		return NewOperationError("validate_flash_file", "file type is not allowed for flashing", "only .img and .bin files are allowed", false)
+	if _, ok := allowed[extension]; !ok {
+		return NewOperationError(op, "file type is not allowed", allowedLabel, false)
 	}
 	info, err := os.Stat(trimmed)
 	if err != nil {
-		return NewOperationError("validate_flash_file", "file could not be accessed", err.Error(), false)
+		return NewOperationError(op, "file could not be accessed", err.Error(), false)
 	}
 	if info.IsDir() {
-		return NewOperationError("validate_flash_file", "path points to a directory", "expected a regular file", false)
+		return NewOperationError(op, "path points to a directory", "expected a regular file", false)
 	}
 	return nil
 }
 
+func ValidateFlashFile(filePath string) error {
+	return validateFileWithAllowedExts("validate_flash_file", filePath, allowedFlashExtensions, "only .img and .bin files are allowed")
+}
+
 func ValidateSideloadFile(filePath string) error {
-	trimmed := strings.TrimSpace(filePath)
-	if trimmed == "" {
-		return NewOperationError("validate_sideload_file", "zip file path is required", "", false)
-	}
-	extension := strings.ToLower(filepath.Ext(trimmed))
-	if _, ok := allowedSideloadExtensions[extension]; !ok {
-		return NewOperationError("validate_sideload_file", "file type is not allowed for sideloading", "only .zip files are allowed", false)
-	}
-	info, err := os.Stat(trimmed)
-	if err != nil {
-		return NewOperationError("validate_sideload_file", "file could not be accessed", err.Error(), false)
-	}
-	if info.IsDir() {
-		return NewOperationError("validate_sideload_file", "path points to a directory", "expected a regular file", false)
-	}
-	return nil
+	return validateFileWithAllowedExts("validate_sideload_file", filePath, allowedSideloadExtensions, "only .zip files are allowed")
 }
 
 // EnsureDir creates a directory and all parents if it doesn't exist.
