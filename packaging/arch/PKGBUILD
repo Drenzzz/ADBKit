@@ -1,6 +1,6 @@
 # Maintainer: Drenzzz <realdrenzzz@gmail.com>
 pkgname=adbkit
-pkgver=2.0.0
+pkgver=2.2.0
 pkgrel=1
 pkgdesc="Modern desktop toolkit for ADB, Fastboot, and scrcpy"
 arch=('x86_64')
@@ -18,7 +18,7 @@ build() {
 
 package() {
   cd "$startdir/../.."
-  install -Dm755 bin/ADBKit "$pkgdir/usr/bin/ADBKit"
-  install -Dm644 build/linux/ADBKit.desktop "$pkgdir/usr/share/applications/ADBKit.desktop"
-  install -Dm644 build/appicon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/ADBKit.png"
+  install -Dm755 bin/adbkit "$pkgdir/usr/bin/adbkit"
+  install -Dm644 build/linux/com.drenzzz.adbkit.desktop "$pkgdir/usr/share/applications/com.drenzzz.adbkit.desktop"
+  install -Dm644 build/appicon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/com.drenzzz.adbkit.png"
 }

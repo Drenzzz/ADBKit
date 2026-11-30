@@ -1,5 +1,5 @@
 APP_NAME := adbkit
-VERSION := 2.2.0
+VERSION := $(shell awk '/^info:/ {flag=1; next} flag && /version:/ {gsub(/.*version:[[:space:]]*"?|".*/,""); print; exit}' build/config.yml)
 
 .PHONY: help deps frontend-install doctor dev build build-upx windows run lint typecheck test test-coverage check check-all package deb rpm arch appimage appimage-lite release-assets all
 
