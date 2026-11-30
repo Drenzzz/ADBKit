@@ -2,9 +2,11 @@
 set -euo pipefail
 
 APP_NAME="adbkit"
-VERSION="${VERSION:-2.2.0}"
+VERSION="${VERSION:-$(awk '/^info:/ {flag=1; next} flag && /version:/ {gsub(/.*version:[[:space:]]*"?|".*/,""); print; exit}' build/config.yml)}"
 BUILD_DIR="bin"
 APPIMAGE_TOOL="build/tools/appimagetool-x86_64.AppImage"
+APPIMAGE_TOOL_VERSION="1.9.0"
+APPIMAGE_TOOL_SHA256="82bb63fa4650444f1e6492496230b2d4ca8a82392c631255934a1e2d9bc92f08e"
 APPIMAGE_OUT="build/AppImage-out"
 DIST_DIR="bin"
 
@@ -15,11 +17,29 @@ if [ ! -f "$BUILD_DIR/$APP_NAME" ]; then
 fi
 
 if [ ! -f "$APPIMAGE_TOOL" ]; then
-    echo "Downloading appimagetool..."
+    echo "Downloading appimagetool v$APPIMAGE_TOOL_VERSION..."
     mkdir -p "$(dirname "$APPIMAGE_TOOL")"
     curl -fSL -o "$APPIMAGE_TOOL" \
-        "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+        "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGE_TOOL_VERSION}/appimagetool-x86_64.AppImage"
     chmod +x "$APPIMAGE_TOOL"
+fi
+
+# Verify SHA256, skip if mismatch file is corrupted - re-download.
+if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL=$(sha256sum "$APPIMAGE_TOOL" | awk '{print $1}')
+    if [ "$ACTUAL" != "$APPIMAGE_TOOL_SHA256" ]; then
+        echo "AppImageTool checksum mismatch: expected $APPIMAGE_TOOL_SHA256, got $ACTUAL"
+        echo "Attempting to re-download..."
+        rm -f "$APPIMAGE_TOOL"
+        curl -fSL -o "$APPIMAGE_TOOL" \
+            "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGE_TOOL_VERSION}/appimagetool-x86_64.AppImage"
+        chmod +x "$APPIMAGE_TOOL"
+        ACTUAL2=$(sha256sum "$APPIMAGE_TOOL" | awk '{print $1}')
+        if [ "$ACTUAL2" != "$APPIMAGE_TOOL_SHA256" ]; then
+            echo "Still mismatched after re-download: $ACTUAL2"
+            exit 1
+        fi
+    fi
 fi
 
 rm -rf "$APPIMAGE_OUT"

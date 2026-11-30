@@ -14,6 +14,17 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            frontend/node_modules
+            ~/.bun/install/cache
+          key: bun-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: bun-
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -34,10 +45,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
+
+      - name: Cache apt packages
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-go-test-${{ hashFiles('.github/workflows/ci.yml') }}
 
       - name: Install Linux build dependencies
         run: |
@@ -73,10 +93,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
+
+      - name: Cache apt packages
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-go-build-${{ hashFiles('.github/workflows/ci.yml') }}
 
       - name: Install Linux build dependencies
         run: |
@@ -108,10 +137,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
+
+      - name: Cache apt packages
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-portable-${{ hashFiles('.github/workflows/ci.yml') }}
 
       - name: Install Linux build dependencies
         run: |
@@ -150,10 +188,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
 
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
@@ -217,10 +258,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
 
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
@@ -247,7 +291,7 @@ jobs:
             [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64))
             $timestampUrl = $env:WINDOWS_TIMESTAMP_URL
             if ([string]::IsNullOrWhiteSpace($timestampUrl)) {
-              $timestampUrl = "http://timestamp.digicert.com"
+              $timestampUrl = "https://timestamp.digicert.com"
             }
             signtool sign /fd SHA256 /f $certificatePath /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD /tr $timestampUrl /td SHA256 bin/adbkit.exe
             signtool verify /pa /all /v bin/adbkit.exe
@@ -271,10 +315,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
+          cache: true
+
+      - name: Cache build tools
+        uses: actions/cache@v4
+        with:
+          path: build/tools
+          key: appimagetool-1.9.0
+
+      - name: Cache apt packages
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-packages-${{ hashFiles('.github/workflows/ci.yml') }}
 
       - name: Install Linux build dependencies
         run: |
