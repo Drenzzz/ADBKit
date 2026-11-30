@@ -253,7 +253,7 @@ func (s *Service) emitProgress(name string, pct float64, received, total int64, 
 
 func (s *Service) cleanupOldStandalone(names ...string) {
 	for _, name := range names {
-		path := filepath.Join(s.dataDir, "bin", BinaryExecutableName(name))
+		path := filepath.Join(s.dataDir, "bin", core.BinaryExecutableName(name))
 		os.Remove(path)
 	}
 }

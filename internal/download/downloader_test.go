@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"ADBKit/internal/core"
 )
 
 func createTestZip(t *testing.T, entries map[string]string) string {
@@ -177,7 +179,7 @@ func TestFindBinaryInDir(t *testing.T) {
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	adbPath := filepath.Join(nested, BinaryExecutableName("adb"))
+	adbPath := filepath.Join(nested, core.BinaryExecutableName("adb"))
 	if err := os.WriteFile(adbPath, []byte("fake"), 0o755); err != nil {
 		t.Fatal(err)
 	}

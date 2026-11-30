@@ -26,8 +26,7 @@ type ExecResult struct {
 	Duration time.Duration `json:"duration"`
 }
 
-// RunCommand executes a process with optional timeout and captures stdout/stderr.
-func RunCommand(ctx context.Context, req ExecRequest) (*ExecResult, error) {
+func runCommandInternal(ctx context.Context, req ExecRequest, stdin *string) (*ExecResult, error) {
 	if req.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, req.Timeout)
@@ -36,6 +35,9 @@ func RunCommand(ctx context.Context, req ExecRequest) (*ExecResult, error) {
 
 	cmd := exec.CommandContext(ctx, req.Command, req.Args...)
 	ConfigureChildProcess(cmd)
+	if stdin != nil {
+		cmd.Stdin = bytes.NewBufferString(*stdin)
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -63,42 +65,14 @@ func RunCommand(ctx context.Context, req ExecRequest) (*ExecResult, error) {
 	return result, err
 }
 
+// RunCommand executes a process with optional timeout and captures stdout/stderr.
+func RunCommand(ctx context.Context, req ExecRequest) (*ExecResult, error) {
+	return runCommandInternal(ctx, req, nil)
+}
+
 // RunCommandWithStdin executes a process that receives input via stdin.
 func RunCommandWithStdin(ctx context.Context, req ExecRequest, stdin string) (*ExecResult, error) {
-	if req.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, req.Timeout)
-		defer cancel()
-	}
-
-	cmd := exec.CommandContext(ctx, req.Command, req.Args...)
-	ConfigureChildProcess(cmd)
-	cmd.Stdin = bytes.NewBufferString(stdin)
-
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	start := time.Now()
-	err := cmd.Run()
-	duration := time.Since(start)
-
-	exitCode := 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
-		} else {
-			return nil, NewOperationError("exec", "failed to start process", err.Error(), true)
-		}
-	}
-
-	result := &ExecResult{
-		Stdout:   stdout.String(),
-		Stderr:   stderr.String(),
-		ExitCode: exitCode,
-		Duration: duration,
-	}
-	return result, err
+	return runCommandInternal(ctx, req, &stdin)
 }
 
 // StreamingExecRequest extends ExecRequest with a line-level progress callback.

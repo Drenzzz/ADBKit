@@ -66,14 +66,9 @@ func SaveWindowState(dataDir, state string) error {
 	if err != nil {
 		return NewOperationError("save_window_state", "failed to marshal state", err.Error(), false)
 	}
-	tmpPath := filepath.Join(dataDir, WindowStateFileName+".tmp")
 	finalPath := filepath.Join(dataDir, WindowStateFileName)
-	if err := os.WriteFile(tmpPath, payload, 0o600); err != nil {
-		return NewOperationError("save_window_state", "failed to write state file", err.Error(), true)
-	}
-	if err := os.Rename(tmpPath, finalPath); err != nil {
-		os.Remove(tmpPath)
-		return NewOperationError("save_window_state", "failed to finalize state file", err.Error(), true)
+	if err := WriteFileAtomicWithMode(finalPath, payload, 0o600); err != nil {
+		return err
 	}
 	return nil
 }

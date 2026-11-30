@@ -375,17 +375,9 @@ func safeArchiveTarget(destDir, archiveName string) (string, error) {
 	return filepath.Join(destDir, filepath.FromSlash(cleaned)), nil
 }
 
-// BinaryExecutableName returns the OS-specific binary name.
-func BinaryExecutableName(name string) string {
-	if runtime.GOOS == "windows" {
-		return name + ".exe"
-	}
-	return name
-}
-
 // FindBinaryInDir searches a directory tree for a named binary and returns its path.
 func FindBinaryInDir(root string, name string) (string, error) {
-	execName := BinaryExecutableName(name)
+	execName := core.BinaryExecutableName(name)
 	var found string
 	err := filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
@@ -415,7 +407,15 @@ func AtomicBinaryMove(src string, dst string) error {
 		return core.NewOperationError("atomic_move", "failed to create target directory", err.Error(), true)
 	}
 
-	tmpDst := dst + ".tmp"
+	dir := filepath.Dir(dst)
+	tmpFile, err := os.CreateTemp(dir, ".mv-*.tmp")
+	if err != nil {
+		return core.NewOperationError("atomic_move", "failed to create temp file", err.Error(), true)
+	}
+	tmpDst := tmpFile.Name()
+	tmpFile.Close()
+	os.Remove(tmpDst)
+
 	if err := os.Rename(src, tmpDst); err != nil {
 		return core.NewOperationError("atomic_move", "failed to rename source to temp", err.Error(), true)
 	}
@@ -547,7 +547,7 @@ func copyFile(src string, dst string) error {
 
 func ValidatePackageContents(dir string, requiredFiles []string) error {
 	for _, name := range requiredFiles {
-		path := filepath.Join(dir, BinaryExecutableName(name))
+		path := filepath.Join(dir, core.BinaryExecutableName(name))
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			return core.NewOperationError("validate_package", "required file missing from extracted package", name, false)
 		}
@@ -556,7 +556,7 @@ func ValidatePackageContents(dir string, requiredFiles []string) error {
 }
 
 func ValidateScrcpyPackage(dir string) error {
-	info, err := os.Stat(filepath.Join(dir, BinaryExecutableName("scrcpy")))
+	info, err := os.Stat(filepath.Join(dir, core.BinaryExecutableName("scrcpy")))
 	if err != nil || info.IsDir() {
 		return core.NewOperationError("validate_package", "scrcpy binary missing from extracted package", "scrcpy", false)
 	}
