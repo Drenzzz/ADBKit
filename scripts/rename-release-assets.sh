@@ -11,9 +11,10 @@ BIN_DIR="$ROOT_DIR/bin"
 
 TARGET="${1:-all}"
 
-VERSION="$(grep -E '^VERSION :=' "$ROOT_DIR/Makefile" | awk '{print $3}')"
+# Single-source version: read from build/config.yml (same as Makefile and build-appimage.sh)
+VERSION="${VERSION:-$(awk '/^info:/ {flag=1; next} flag && /version:/ {gsub(/.*version:[[:space:]]*"?|".*/,""); print; exit}' "$ROOT_DIR/build/config.yml")}"
 if [ -z "$VERSION" ]; then
-  echo "Error: could not read VERSION from Makefile" >&2
+  echo "Error: could not read VERSION from build/config.yml" >&2
   exit 1
 fi
 

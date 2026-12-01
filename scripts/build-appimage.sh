@@ -6,7 +6,7 @@ VERSION="${VERSION:-$(awk '/^info:/ {flag=1; next} flag && /version:/ {gsub(/.*v
 BUILD_DIR="bin"
 APPIMAGE_TOOL="build/tools/appimagetool-x86_64.AppImage"
 APPIMAGE_TOOL_VERSION="1.9.0"
-APPIMAGE_TOOL_SHA256="82bb63fa4650444f1e6492496230b2d4ca8a82392c631255934a1e2d9bc92f08e"
+APPIMAGE_TOOL_SHA256="46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1"
 APPIMAGE_OUT="build/AppImage-out"
 DIST_DIR="bin"
 
