@@ -5,102 +5,34 @@ import {
   IconDownload as Download,
   IconCircleCheck as CheckCircle2,
   IconAlertTriangle as AlertTriangle,
-  IconDeviceDesktop as Monitor
-} from "@tabler/icons-react"
+  IconDeviceDesktop as Monitor,
+} from '@tabler/icons-react'
 import { Button } from '@astryxdesign/core/Button'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { useSetupWizardStore } from '@/stores/useSetupWizardStore'
 import { useBinaryDownload } from '@/hooks/useBinaryDownload'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import {
-  getSetupState,
-  selectBinaryFile,
-  setCustomBinary,
-} from '@/services/binaryService'
-import type { BinaryInfo } from '@/lib/types'
+import { getSetupState, selectBinaryFile, setCustomBinary } from '@/services/binaryService'
+import { StatusPill, type RowState } from './StatusPill'
+import { CandidatePicker } from './CandidatePicker'
 import { cn } from '@/lib/utils'
 
-type RowState = 'ready' | 'missing' | 'downloading'
-
-function StatusPill({ state }: { state: RowState }) {
-  const map: Record<RowState, { classes: string; dot: string; label: string }> = {
-    ready: {
-      classes: 'text-success',
-      dot: 'bg-success',
-      label: 'Ready',
-    },
-    missing: {
-      classes: 'text-muted-foreground',
-      dot: 'bg-muted-foreground/40',
-      label: 'Missing',
-    },
-    downloading: {
-      classes: 'text-primary',
-      dot: 'bg-primary-container',
-      label: 'Downloading',
-    },
-  }
-  const entry = map[state]
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-2 text-[14px] font-medium transition-colors duration-200',
-        entry.classes,
-      )}
-    >
-      <span className={cn('h-2 w-2 rounded-full', entry.dot)} aria-hidden />
-      {entry.label}
-    </span>
-  )
+function cleanVersion(v?: string) {
+  if (!v) return ''
+  return v.replace(/<[^>]*>/g, '').replace(/.*\bversion\s+/i, '').replace(/^scrcpy\s+/i, '').trim()
 }
 
-function ScrcpyCandidatePicker({
-  candidates,
-  selected,
-  onSelect,
-}: {
-  candidates: BinaryInfo[]
-  selected: string
-  onSelect: (path: string) => void
-}) {
+function LoadingSkeleton() {
   return (
-    <div className="flex flex-col gap-1.5">
-      {candidates.map((candidate) => {
-        const isSelected = selected === candidate.path
-        return (
-          <button
-            key={candidate.path}
-            type="button"
-            onClick={() => onSelect(candidate.path)}
-            className={cn(
-              'flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-left transition-colors duration-150',
-              isSelected
-                ? 'border-foreground/40 bg-foreground/[0.04] text-foreground'
-                : 'border-border/30 text-muted-foreground hover:border-border/60 hover:text-foreground',
-            )}
-          >
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[14px] text-foreground">{candidate.source}</span>
-              <span className="truncate text-[14px] text-muted-foreground">{candidate.path}</span>
-            </div>
-            {isSelected && (
-              <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-foreground" />
-            )}
-          </button>
-        )
-      })}
+    <div className="flex flex-col gap-3">
+      <Skeleton height={80} width="100%" radius={4} />
     </div>
   )
 }
 
-function LoadingSkeleton() {
-  return <Skeleton height={112} width="100%" radius={4} />
-}
-
 export function ScrcpyStep({ embedded = false, autoScan = true }: { embedded?: boolean; autoScan?: boolean }) {
-  const { setupState, loading, error, setSetupState, setLoading, setError } =
-    useSetupWizardStore()
+  const { setupState, loading, error, setSetupState, setLoading, setError } = useSetupWizardStore()
   const { getState, download } = useBinaryDownload()
   const [scanned, setScanned] = useState(false)
   const reduced = useReducedMotion()
@@ -124,52 +56,37 @@ export function ScrcpyStep({ embedded = false, autoScan = true }: { embedded?: b
       if (setupState) setScanned(true)
       return
     }
-    if (!scanned && !loading && setupState?.status?.scrcpy?.status !== 'ready') {
-      void handleScan()
-    } else if (setupState) {
-      setScanned(true)
-    }
-  }, [autoScan, setupState])
+    if (!scanned && !loading && !setupState) void handleScan()
+    else if (setupState) setScanned(true)
+  }, [setupState, autoScan])
 
   const handleSelectFile = async () => {
     try {
       const path = await selectBinaryFile('scrcpy')
       if (path) {
         await setCustomBinary('scrcpy', path)
-        const state = await getSetupState()
-        setSetupState(state)
+        setSetupState(await getSetupState())
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Selection failed')
     }
   }
 
-  const handleDownloadScrcpy = async () => {
-    await download('scrcpy')
-    const state = await getSetupState()
-    setSetupState(state)
-  }
-
   const handlePickCandidate = async (path: string) => {
     try {
       await setCustomBinary('scrcpy', path)
-      const state = await getSetupState()
-      setSetupState(state)
+      setSetupState(await getSetupState())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Selection failed')
     }
   }
 
-  const scrcpyInfo = setupState?.status?.scrcpy
-  const scrcpyReady = scrcpyInfo?.status === 'ready'
-  const scrcpyCandidates = setupState?.status?.scrcpyCandidates ?? []
-  const scrcpyDownload = getState('scrcpy')
-
-  const state: RowState = scrcpyDownload.downloading
-    ? 'downloading'
-    : scrcpyReady
-      ? 'ready'
-      : 'missing'
+  const status = setupState?.status
+  const ready = status?.scrcpy?.status === 'ready'
+  const dl = getState('scrcpy')
+  const rowState: RowState = dl.downloading ? 'downloading' : ready ? 'ready' : 'missing'
+  const candidates = status?.scrcpyCandidates ?? []
+  const selectedPath = status?.scrcpy?.path ?? ''
 
   return (
     <motion.section
@@ -180,113 +97,87 @@ export function ScrcpyStep({ embedded = false, autoScan = true }: { embedded?: b
     >
       <div className="flex items-center gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
-          <Monitor className="h-5.5 w-5.5" />
+          <Monitor className="h-5 w-5" />
         </div>
         <div className="flex flex-col gap-0.5">
           <h2 className="text-[24px] font-semibold tracking-tight text-foreground">Scrcpy</h2>
-          <p className="text-[16px] text-muted-foreground">Screen mirroring and clipboard sync</p>
+          <p className="text-[16px] text-muted-foreground">Screen mirroring & clipboard</p>
         </div>
       </div>
 
-      {loading && <LoadingSkeleton />}
+      {loading && autoScan && <LoadingSkeleton />}
 
-      {scanned && !loading && (
-        <motion.div
-          initial={reduced ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduced ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-          className="flex flex-col gap-4 rounded-xl border border-border/50 bg-card p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <StatusPill state={state} />
-            {state === 'ready' && scrcpyInfo?.version && (
-              <span className="min-w-0 truncate font-mono text-[13px] text-muted-foreground">
-                {scrcpyInfo.version.replace(/<[^>]*>/g, '').replace(/.*\bversion\s+/i, '').replace(/^scrcpy\s+/i, '').trim()}
+      <AnimatePresence initial={false}>
+        {error && !scanned && !loading && autoScan && (
+          <motion.div
+            key="scan-error"
+            initial={reduced ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.2 }}
+            className="flex items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-warning" />
+              <p className="text-[14px] text-warning">{error}</p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleScan} className="h-9 shrink-0 text-[14px]" label="Retry" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {(scanned || !autoScan) && !loading && (
+        <div className="flex flex-col gap-4 overflow-hidden rounded-xl border border-border/50 bg-card p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-[16px] font-semibold text-foreground">Scrcpy</span>
+              <span className="text-[14px] text-muted-foreground">
+                {ready ? `v${cleanVersion(status?.scrcpy?.version)}` : 'Screen mirroring tool'}
               </span>
-            )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <StatusPill state={rowState} />
+              {ready && status?.scrcpy?.version && (
+                <span className="font-mono text-[13px] text-muted-foreground">
+                  {cleanVersion(status.scrcpy.version)}
+                </span>
+              )}
+            </div>
           </div>
 
-          <AnimatePresence initial={false}>
-            {state === 'downloading' && (
-              <motion.div
-                key="progress"
-                initial={reduced ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={reduced ? { duration: 0 } : { duration: 0.2 }}
-              >
-                <ProgressBar label="Downloading Scrcpy" isLabelHidden value={50} max={100} variant="accent" />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {dl.downloading && <ProgressBar label="Downloading scrcpy" isLabelHidden value={50} max={100} variant="accent" />}
 
-          <AnimatePresence initial={false}>
-            {state === 'missing' && scrcpyCandidates.length > 1 && (
-              <motion.div
-                key="candidates"
-                initial={reduced ? false : { opacity: 0, height: 0 }}
-                animate={reduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                transition={reduced ? { duration: 0 } : { duration: 0.22, ease: 'easeOut' }}
-                className="overflow-hidden"
-              >
-                <ScrcpyCandidatePicker
-                  candidates={scrcpyCandidates}
-                  selected={scrcpyInfo?.path ?? ''}
-                  onSelect={handlePickCandidate}
-                />
-              </motion.div>
-            )}
-
-            {state === 'missing' && scrcpyCandidates.length <= 1 && (
-              <motion.div
-                key="actions"
-                initial={reduced ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                transition={reduced ? { duration: 0 } : { duration: 0.2 }}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleDownloadScrcpy}
-                  className="h-9 text-[14px]"
-                  icon={<Download className="h-4 w-4" />}
-                  label="Download Scrcpy"
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSelectFile}
-                  className="h-9 text-[14px] text-muted-foreground hover:text-foreground"
-                  icon={<FileSearch className="h-4 w-4" />}
-                  label="Link local file"
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {error && (
-            <p className="text-[14px] text-muted-foreground">{error}</p>
+          {!ready && candidates.length > 1 && !dl.downloading && (
+            <CandidatePicker candidates={candidates} selected={selectedPath} onSelect={(p) => void handlePickCandidate(p)} />
           )}
 
-          <AnimatePresence initial={false}>
-            {state === 'missing' && (
-              <motion.div
-                key="warning"
-                initial={reduced ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={reduced ? { duration: 0 } : { duration: 0.2 }}
-                className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[14px] text-warning"
-              >
-                <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0 text-warning" />
-                <span>Scrcpy is required to proceed. Link an existing binary or use automatic download.</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
+          {!ready && !dl.downloading && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void download('scrcpy').then(async () => setSetupState(await getSetupState()))}
+                className="h-9 text-[14px]"
+                icon={<Download className="h-4 w-4" />}
+                label="Download scrcpy"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleSelectFile()}
+                className="h-9 text-[14px] text-muted-foreground hover:text-foreground"
+                icon={<FileSearch className="h-4 w-4" />}
+                label="Link local file"
+              />
+            </div>
+          )}
+
+          {ready && (
+            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-success" /> Ready — screen mirroring enabled
+            </div>
+          )}
+        </div>
       )}
     </motion.section>
   )

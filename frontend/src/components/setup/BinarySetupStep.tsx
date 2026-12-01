@@ -3,8 +3,8 @@ import {
   IconArrowLeft as ArrowLeft,
   IconArrowRight as ArrowRight,
   IconCircleCheck as CheckCircle2,
-  IconSearch as Search
-} from "@tabler/icons-react"
+  IconSearch as Search,
+} from '@tabler/icons-react'
 import { Button } from '@astryxdesign/core/Button'
 import { useSetupWizardStore } from '@/stores/useSetupWizardStore'
 import { getSetupState } from '@/services/binaryService'
@@ -12,8 +12,7 @@ import { PlatformToolsStep } from './PlatformToolsStep'
 import { ScrcpyStep } from './ScrcpyStep'
 
 export function BinarySetupStep() {
-  const { setupState, loading, prevStep, nextStep, setSetupState, setLoading, setError } =
-    useSetupWizardStore()
+  const { setupState, loading, prevStep, nextStep, setSetupState, setLoading, setError } = useSetupWizardStore()
   const ready = Boolean(setupState?.canFinish)
   const [scanning, setScanning] = useState(false)
 
@@ -38,9 +37,7 @@ export function BinarySetupStep() {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-4xl font-semibold tracking-tight text-foreground">
-            Set up the binaries
-          </h1>
+          <h1 className="text-4xl font-semibold tracking-tight text-foreground">Set up the binaries</h1>
           <p className="max-w-xl text-[16px] leading-7 text-muted-foreground">
             Scan the host first, then link or download each tool.
           </p>
@@ -67,11 +64,7 @@ export function BinarySetupStep() {
           ) : (
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
           )}
-          <span>
-            {ready
-              ? 'All binaries detected. Continue to finish setup.'
-              : 'Awaiting ADB, Fastboot, and Scrcpy.'}
-          </span>
+          <span>{ready ? 'All binaries detected. Continue to finish setup.' : 'Awaiting platform-tools and scrcpy.'}</span>
         </div>
 
         <div className="flex items-center justify-between gap-3">
