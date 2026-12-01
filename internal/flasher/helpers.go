@@ -12,9 +12,11 @@ func normalizeFastbootArgs(args string) ([]string, error) {
 	if trimmed == "" {
 		return nil, core.NewOperationError("run_fastboot_command", "command arguments are required", "", false)
 	}
+	// Opsi B: fastboot full akses, resiko ditanggung user.
+	// Hanya block shell injection meta-chars, bukan subcommand.
 	argList := strings.Fields(trimmed)
 	for _, arg := range argList {
-		if strings.ContainsAny(arg, "&|;><`$") {
+		if strings.ContainsAny(arg, "&|;><`$(){}%\\*?~") {
 			return nil, core.NewOperationError("run_fastboot_command", "command arguments contain blocked shell operators", fmt.Sprintf("blocked token found in arg: %s", arg), false)
 		}
 	}

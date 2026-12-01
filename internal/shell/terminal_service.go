@@ -134,6 +134,10 @@ func (s *TerminalService) SendInput(sessionID string, input string) error {
 		return nil
 	}
 
+	if err := validateADBTerminalInput(trimmedInput, process.session.Mode); err != nil {
+		return err
+	}
+
 	if !process.running.CompareAndSwap(false, true) {
 		return core.NewOperationError("send_terminal_input", "A command is already running", "wait for the current command to finish", true)
 	}
@@ -300,6 +304,29 @@ func (s *TerminalService) resolveBinaryPath(name string) (string, error) {
 	}
 
 	return info.Path, nil
+}
+
+var shellMetaChars = []string{";", "|", "&", "$", "`", "$(", "${"}
+
+func validateADBTerminalInput(input string, mode string) error {
+	// For adb-shell mode, block command chaining / substitution that escapes single-command intent.
+	if mode == ModeShell || mode == ModeADBHost {
+		lower := input
+		for _, meta := range shellMetaChars {
+			if strings.Contains(lower, meta) {
+				// Allow pipe only inside quotes? simple: block if meta appears outside.
+				// For now, block chaining ops ; && || by detecting them.
+				if meta == ";" || meta == "$(" || meta == "${" || meta == "`" {
+					return core.NewOperationError("send_terminal_input", "shell metacharacters not allowed", fmt.Sprintf("blocked: %s", meta), false)
+				}
+			}
+		}
+		// Extra check for && and ||
+		if strings.Contains(input, "&&") || strings.Contains(input, "||") {
+			return core.NewOperationError("send_terminal_input", "shell chaining not allowed", "blocked &&/||", false)
+		}
+	}
+	return nil
 }
 
 func splitTerminalArgs(input string) []string {
