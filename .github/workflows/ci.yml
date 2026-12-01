@@ -327,7 +327,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/tools
-          key: appimagetool-1.9.0
+          key: appimagetool-1.9.0-46fdd7-2
 
       - name: Cache apt packages
         uses: actions/cache@v4
@@ -341,10 +341,16 @@ jobs:
           sudo apt-get install -y \
             build-essential \
             curl \
+            desktop-file-utils \
             imagemagick \
             pkg-config \
             libgtk-4-dev \
             libwebkitgtk-6.0-dev
+
+      - name: Clear stale appimagetool cache (v1.9.0 file name changed upstream)
+        run: |
+          rm -f build/tools/appimagetool-x86_64.AppImage
+          ls -la build/tools/ 2>&1 || true
 
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
