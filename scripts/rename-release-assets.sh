@@ -43,6 +43,23 @@ rename() {
 
 rename_windows() {
   rename "adbkit.exe" "adbkit-$VERSION-windows-amd64.exe"
+
+  # NSIS installers: raw names are adbkit-amd64-installer.exe / adbkit-arm64-installer.exe
+  # without version. Normalize to versioned release names.
+  rename "adbkit-amd64-installer.exe" "adbkit-$VERSION-windows-amd64-installer.exe"
+  rename "adbkit-arm64-installer.exe" "adbkit-$VERSION-windows-arm64-installer.exe"
+  rename "adbkit-installer.exe" "adbkit-$VERSION-windows-amd64-installer.exe"
+  rename "adbkit-windows-amd64-installer.exe" "adbkit-$VERSION-windows-amd64-installer.exe"
+  rename "adbkit-windows-arm64-installer.exe" "adbkit-$VERSION-windows-arm64-installer.exe"
+
+  # Fallback: any leftover unversioned *-installer.exe that matches arch pattern
+  for arch in amd64 arm64; do
+    local raw
+    raw="$(find "$BIN_DIR" -maxdepth 1 -name \"adbkit-${arch}-installer.exe\" -printf '%f\n' | head -n 1)"
+    if [ -n "$raw" ] && [ "$raw" != "adbkit-$VERSION-windows-${arch}-installer.exe" ]; then
+      rename "$raw" "adbkit-$VERSION-windows-${arch}-installer.exe"
+    fi
+  done
 }
 
 rename_linux() {
@@ -57,12 +74,26 @@ rename_linux() {
   if [ -z "$bundled" ]; then
     echo "Skipped bundled AppImage (not found in bin/)"
   else
-    rename "$bundled" "adbkit-$VERSION-linux-x86_64.AppImage"
+    # Detect arch from filename if present, else default amd64
+    local app_arch="x86_64"
+    if [[ "$bundled" == *arm64* ]] || [[ "$bundled" == *aarch64* ]]; then
+      app_arch="aarch64"
+    fi
+    rename "$bundled" "adbkit-$VERSION-linux-${app_arch}.AppImage"
   fi
 
+  # nfpm outputs: arch-aware guards — future arm64 builds will appear as different names
+  # Current amd64 targets:
   rename "adbkit.deb" "adbkit-${VERSION}_amd64.deb"
   rename "adbkit.rpm" "adbkit-${VERSION}-1.x86_64.rpm"
   rename "adbkit.pkg.tar.zst" "adbkit-${VERSION}-1-x86_64.pkg.tar.zst"
+  # Future / alternative names wails/nfpm may emit:
+  rename "adbkit_amd64.deb" "adbkit-${VERSION}_amd64.deb"
+  rename "adbkit_arm64.deb" "adbkit-${VERSION}_arm64.deb"
+  rename "adbkit.x86_64.rpm" "adbkit-${VERSION}-1.x86_64.rpm"
+  rename "adbkit.aarch64.rpm" "adbkit-${VERSION}-1.aarch64.rpm"
+  rename "adbkit-x86_64.pkg.tar.zst" "adbkit-${VERSION}-1-x86_64.pkg.tar.zst"
+  rename "adbkit-aarch64.pkg.tar.zst" "adbkit-${VERSION}-1-aarch64.pkg.tar.zst"
 }
 
 case "$TARGET" in
